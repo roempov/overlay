@@ -55,6 +55,11 @@
   .srow select,.srow input[type=number]{padding:6px 6px}
   .srow button{padding:6px 0}
   .srow .gsw{white-space:nowrap;gap:5px}
+  .shrow{display:grid;grid-template-columns:62px 52px 40px repeat(4,minmax(0,1fr));gap:6px;align-items:center}
+  .shrow.cap{font-size:11px;color:var(--mut);margin-bottom:-2px}
+  .shrow input[type=number]{padding:6px 6px;width:100%}
+  .shrow .gsw{justify-content:flex-start}
+  @media(max-width:620px){.shrow{grid-template-columns:62px 52px 40px 1fr 1fr}}
   @media(max-width:620px){.srow{grid-template-columns:1fr 1fr}.srow>label:first-child{grid-column:1/-1}}
 
   /* confirm dialog */
@@ -117,23 +122,14 @@
   .lt.on .bar{transform:scaleY(1);transition-delay:0s}
   .p-bottom-right .bar,.p-top-right .bar{left:auto;right:-18px}
   .p-center .bar{display:none}
-  /* liquid glass — clear, lightly tinted slab with specular rim light, soft inner glow and (Chromium) edge refraction.
-     All strengths come from the per-slot "Glass" slider through the --g* custom properties set in paint(). */
+  /* liquid glass — recipe ported from onlymoein/liquidglass (MIT; fork of glisse by Kelvin Zhang):
+     clear glass lifted + saturated like iOS 27, a thin refracting bezel, a drawn rim light and a soft drop shadow.
+     Every value is set from JS (applyGlass) through the --g* properties. */
   .lt div.glass{
-    background:
-      radial-gradient(140% 120% at 8% -15%,rgba(255,255,255,var(--gh,.25)) 0%,rgba(255,255,255,0) 58%),
-      radial-gradient(130% 120% at 100% 125%,rgba(255,255,255,calc(var(--gh,.25)*.7)) 0%,rgba(255,255,255,0) 52%),
-      linear-gradient(180deg,rgba(255,255,255,calc(var(--gh,.25)*.55)),rgba(255,255,255,var(--gl,.06))),
-      color-mix(in srgb,var(--base) var(--gt,30%),transparent);
-    -webkit-backdrop-filter:blur(var(--gb,10px)) saturate(1.8) brightness(1.06);backdrop-filter:blur(var(--gb,10px)) saturate(1.8) brightness(1.06);
-    text-shadow:0 1px 8px rgba(0,0,0,.28);
-    box-shadow:
-      inset 2px 2px 1px -1px rgba(255,255,255,var(--h1,.6)),
-      inset -2px -2px 1px -1px rgba(255,255,255,var(--h2,.25)),
-      inset 0 0 0 1px rgba(255,255,255,calc(var(--h3,.12) + .1)),
-      inset 0 0 22px rgba(255,255,255,var(--h3,.12)),
-      0 10px 30px rgba(8,10,30,var(--gs,.25)),
-      0 1px 3px rgba(0,0,0,.2)}
+    background:var(--lg-rim,none) 0 0/100% 100% no-repeat,linear-gradient(var(--gw,transparent),var(--gw,transparent)),color-mix(in srgb,var(--base) var(--gt,24%),transparent);
+    -webkit-backdrop-filter:blur(var(--gb,15px)) var(--gtone,saturate(2));backdrop-filter:blur(var(--gb,15px)) var(--gtone,saturate(2));
+    text-shadow:0 1px 6px rgba(0,0,0,.22);
+    box-shadow:0 calc(4px + 4px*var(--gsz,1)) calc(8px + 13px*var(--gsz,1)) rgba(0,0,0,var(--gsd,.12))}
   @media(prefers-reduced-motion:reduce){.lt div,.lt b,.bar{transition-duration:.01s!important;transition-delay:0s!important}.lt div::before{display:none}}
 
   /* ===== animation: BLUR RISE — soft de-blur, lift and settle ===== */
@@ -222,6 +218,7 @@
     <div class="panel-bar" style="margin-top:0;margin-bottom:10px"><span>Page theme</span><button id="themeToggle" type="button">Switch to dark mode</button></div>
     <div class="card"><h3>Base Corner Radius</h3><div class="body" id="radii"></div></div>
     <div class="card"><h3>Style</h3><div class="body" id="styles"></div></div>
+    <div class="card"><h3>Text Shadow</h3><div class="body" id="shadows"></div></div>
 
     <div class="card"><h3>Layout</h3><div class="body">
       <div class="trow"><label>Preview</label>
@@ -242,7 +239,9 @@
       <div class="offset-row"><label for="offset-y">Vertical</label><input id="offset-y" type="range" min="-600" max="600" step="5" title="Double-click to reset" data-p="layout.y"><output data-value="layout.y">0 px</output></div>
       <div class="trow"><label>Animation</label>
         <select data-p="layout.anim"><option value="slide">Slide</option><option value="rise">Blur Rise</option><option value="wipe">Glow Wipe</option><option value="pop">Pop</option><option value="flip">Flip</option></select></div>
-      <div class="offset-row"><label for="glass-amt">Glass level</label><input id="glass-amt" type="range" min="0" max="100" step="1" data-p="layout.glass"><output data-value="layout.glass" data-unit="%">60%</output></div>
+      <div class="offset-row"><label for="glass-amt" style="font-size:12px">Transparency</label><input id="glass-amt" type="range" min="0" max="100" step="1" data-p="layout.glass"><output data-value="layout.glass" data-unit="%">60%</output></div>
+      <div class="trow"><label>Glass tone</label>
+        <select data-p="layout.glassTone"><option value="light">Light</option><option value="dark">Dark</option></select></div>
       <div class="trow"><label>Gradient</label><label class="sw"><input type="checkbox" data-p="layout.gradient"><span></span></label></div>
     </div></div>
     <button id="reset" style="width:100%">Reset to defaults</button>
@@ -262,7 +261,7 @@ const DEF={
   slots:[{id:'s1',name:'Slot 1',text:{header:'',title:'បងៗនៅខេត្ត សូមជួយវេរលុយមុន',subtitle:''},
     colors:{header:'#ffffff',headerBase:'#ff0000',title:'#0000ff',titleBase:'#ffffff',subtitle:'#111111',subtitleBase:'#ffffff'},
     style:{header:{f:'Hanuman',w:'400',i:false,s:34},title:{f:'Hanuman',w:'400',i:false,s:56},subtitle:{f:'Hanuman',w:'400',i:false,s:38}},
-    glass:{header:false,title:false,subtitle:false},radius:{header:10,title:10,subtitle:10},layout:{gradient:true,pos:'bottom-left',aspect:'9:16',x:0,y:0,anim:'slide',glass:60},enabled:false}],
+    glass:{header:false,title:false,subtitle:false},shadow:{header:{on:false,color:'#000000',x:0,y:3,blur:8,op:60},title:{on:false,color:'#000000',x:0,y:3,blur:8,op:60},subtitle:{on:false,color:'#000000',x:0,y:3,blur:8,op:60}},radius:{header:10,title:10,subtitle:10},layout:{gradient:true,pos:'bottom-left',aspect:'9:16',x:0,y:0,anim:'slide',glass:50,glassTone:'light'},enabled:false}],
   sel:'s1',active:null
 };
 const SLOT_DEFAULT=DEF.slots[0];
@@ -335,40 +334,70 @@ async function flush(){
   else{setLive('● Live: synced');if(pending.size){clearTimeout(timer);timer=setTimeout(flush,0)}}
 }
 const cur=()=>cfg.slots.find(s=>s.id===cfg.sel);
-function ref(p){if(p.startsWith('slot.'))return[cur(),p.slice(5)];if(['colors.','style.','glass.','radius.','layout.'].some(x=>p.startsWith(x)))return[cur(),p];return[cfg,p]}
+function ref(p){if(p.startsWith('slot.'))return[cur(),p.slice(5)];if(['colors.','style.','glass.','shadow.','radius.','layout.'].some(x=>p.startsWith(x)))return[cur(),p];return[cfg,p]}
 function getP(p){const[r,q]=ref(p);return q.split('.').reduce((o,k)=>o[k],r)}
 function setP(p,v){const[r,q]=ref(p),k=q.split('.');let o=r;while(k.length>1)o=o[k.shift()];o[k[0]]=v}
-/* ---- Liquid Glass engine ---- */
+/* ---- Liquid Glass engine (ported from onlymoein/liquidglass, MIT) ---- */
 const NS='http://www.w3.org/2000/svg';
 const REFRACT=/Chrome\//.test(navigator.userAgent)&&!/Firefox\//.test(navigator.userAgent); /* backdrop-filter:url() works in Chromium / OBS browser */
+const clampN=(v,a,b)=>Math.min(b,Math.max(a,v));
 function glassDefs(){let d=document.getElementById('lgd');if(!d){const v=document.createElementNS(NS,'svg');v.setAttribute('width','0');v.setAttribute('height','0');v.setAttribute('aria-hidden','true');v.style.cssText='position:absolute;pointer-events:none';d=document.createElementNS(NS,'defs');d.id='lgd';v.appendChild(d);document.body.appendChild(v)}return d}
-function refractMap(W,H,R,B){ /* displacement map: 128 = no shift, edges pull the interior outward like a convex glass bevel */
-  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),im=x.createImageData(W,H),D=im.data,r=Math.min(R,W/2,H/2);
+/* distance inside a rounded rectangle and the outward normal, measured from its centre */
+function edgeAt(px,py,W,H,R){const qx=Math.abs(px)-(W/2-R),qy=Math.abs(py)-(H/2-R),ox=Math.max(qx,0),oy=Math.max(qy,0),len=Math.hypot(ox,oy);
+  return{d:R-(len+Math.min(Math.max(qx,qy),0)),nx:len>0?ox/len*Math.sign(px):qx>qy?Math.sign(px):0,ny:len>0?oy/len*Math.sign(py):qx>qy?0:Math.sign(py)}}
+/* refraction field: flat grey everywhere except a thin bezel that pulls the content inside outwards */
+function bezelMap(W,H,R){
+  const short=Math.min(W,H),bezel=clampN(2.4+short*.059,3,12),reach=Math.min(short*.33,48),deep=Math.max(bezel,R)+1;
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),im=x.createImageData(W,H),D=im.data;
+  for(let i=0;i<D.length;i+=4){D[i]=D[i+1]=D[i+2]=128;D[i+3]=255}
   for(let y=0;y<H;y++)for(let X=0;X<W;X++){
-    const px=X+.5-W/2,py=y+.5-H/2,qx=Math.abs(px)-(W/2-r),qy=Math.abs(py)-(H/2-r),ox=Math.max(qx,0),oy=Math.max(qy,0),len=Math.hypot(ox,oy);
-    const depth=-(len+Math.min(Math.max(qx,qy),0)-r);let dx=0,dy=0;
-    if(depth<B){
-      const t=1-Math.max(depth,0)/B,m=t*t*t;let gx,gy;
-      if(len>0){gx=ox/len*Math.sign(px);gy=oy/len*Math.sign(py)}else if(qx>qy){gx=Math.sign(px);gy=0}else{gx=0;gy=Math.sign(py)}
-      dx=-gx*m;dy=-gy*m}
-    const i=(y*W+X)*4;D[i]=128+127*dx;D[i+1]=128+127*dy;D[i+2]=128;D[i+3]=255}
+    const px=X+.5-W/2,py=y+.5-H/2;if(W/2-Math.abs(px)>deep&&H/2-Math.abs(py)>deep)continue;
+    const e=edgeAt(px,py,W,H,R);if(e.d<0||e.d>=bezel)continue;
+    const k=1-e.d/bezel,i=(y*W+X)*4;D[i]=Math.round(127.5-e.nx*k*127.5);D[i+1]=Math.round(127.5-e.ny*k*127.5)}
+  x.putImageData(im,0,0);return{url:c.toDataURL(),scale:2*reach}
+}
+/* rim light: thin bright lines along the top and bottom edges, a darker hairline on the sides */
+function rimMap(W,H,R,shine,clear,dens){
+  const w=Math.ceil(W*dens),h=Math.ceil(H*dens),deep=Math.max(15,R)+1,c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d'),im=x.createImageData(w,h),D=im.data;
+  for(let y=0;y<h;y++)for(let X=0;X<w;X++){
+    const px=(X+.5)/dens-W/2,py=(y+.5)/dens-H/2;if(W/2-Math.abs(px)>deep&&H/2-Math.abs(py)>deep)continue;
+    const e=edgeAt(px,py,W,H,R);if(e.d<0||e.d>15)continue;
+    const side=e.nx*e.nx,end=e.ny*e.ny,line=Math.max(0,.39-.29*e.d),hair=clampN(1-e.d/.9,0,1);let light=0,shade=0;
+    if(e.ny<0){light=end*(line+(e.d>1?.05*Math.max(0,1-(e.d-1)/2.5):0));shade=end*.02*Math.max(0,1-Math.abs(e.d-9)/5)}else if(e.ny>0)light=end*line;
+    shade+=side*.02*clampN((15-e.d)/5,0,1)+(side*.34+end*.1)*hair;
+    light=clampN(light*shine*(1+clear*1.1),0,1);shade=clampN(shade*shine,0,1);
+    const a=light+shade-light*shade;if(a<=0)continue;
+    const i=(y*w+X)*4;D[i]=D[i+1]=D[i+2]=Math.round(255*light/(light+shade));D[i+3]=Math.round(a*255)}
   x.putImageData(im,0,0);return c.toDataURL()
 }
-function clearGlassFilter(d){d.style.removeProperty('backdrop-filter');d.style.removeProperty('-webkit-backdrop-filter');d._gk=null}
+function clearGlass(d){d.style.removeProperty('backdrop-filter');d.style.removeProperty('-webkit-backdrop-filter');d.style.removeProperty('--lg-rim');d._gk=null}
 function applyGlass(d){
   if(!d.classList.contains('glass'))return;
-  const a=+d.dataset.a,W=d.offsetWidth,H=d.offsetHeight;
-  if(!REFRACT||!W||!H||a<.02){clearGlassFilter(d);return}
-  const R=parseFloat(d.style.borderRadius)||0,key=[W,H,R,a].join('|');if(d._gk===key)return;d._gk=key;
-  const B=Math.min(H/2,6+a*26),S=(a*B*1.7).toFixed(1),sd=(.8+a*5).toFixed(2),id='lg-'+(d.dataset.sid+'-'+d.dataset.k).replace(/\W/g,'');
+  const W=d.offsetWidth,H=d.offsetHeight;if(!W||!H)return;
+  const t=+d.dataset.a,dark=d.dataset.tone==='dark',R=Math.min(parseFloat(d.style.borderRadius)||0,W/2,H/2),dens=Math.min(window.devicePixelRatio||1,2),
+    key=[W,H,R,t,dark,dens].join('|');if(d._gk===key)return;d._gk=key;
+  const clear=clampN((t-.5)*2,0,1),size=clampN((Math.min(W,H)-60)/60,0,1),blur=15.3-14*clear;
+  /* what regular glass does to its backdrop (iOS 27 fit), easing to clear glass as transparency rises */
+  const T=dark?{c:[.68,.66],b:[.98,.83],s:[1.6,1.7]}:{c:[.314,.307],b:[1.511,1.554],s:[2,2.081]},mix=(p,to)=>{const r=p[0]+(p[1]-p[0])*size;return(r+(to-r)*clear).toFixed(3)};
+  const tone='contrast('+mix(T.c,.793)+') brightness('+mix(T.b,1.205)+') saturate('+mix(T.s,1.117)+')';
+  const tint=t<=.5?94-70*(t*2):24-17*((t-.5)*2);
+  d.style.setProperty('--gt',tint.toFixed(1)+'%');
+  /* neutral wash that belongs to the tone, so Light vs Dark shows even with nothing behind the glass (OBS): bright milk vs smoky dark */
+  d.style.setProperty('--gw',dark?'rgba(8,10,16,'+(.5*(1-.6*clear)).toFixed(2)+')':'rgba(255,255,255,'+(.22*(1-.6*clear)).toFixed(2)+')');d.style.setProperty('--gb',blur.toFixed(1)+'px');d.style.setProperty('--gtone',tone);
+  d.style.setProperty('--gsz',size.toFixed(2));d.style.setProperty('--gsd',((.05+.09*size)*(dark?1.5:1)).toFixed(3));
+  d.style.setProperty('--lg-rim','url('+rimMap(W,H,R,1.3,clear,dens)+')');
+  if(!REFRACT){d.style.removeProperty('backdrop-filter');d.style.removeProperty('-webkit-backdrop-filter');return}
+  const m=bezelMap(W,H,R),id='lg-'+(d.dataset.sid+'-'+d.dataset.k).replace(/\W/g,'');
   let f=document.getElementById(id);if(!f){f=document.createElementNS(NS,'filter');f.id=id;glassDefs().appendChild(f)}
-  f.setAttribute('filterUnits','userSpaceOnUse');f.setAttribute('x','0');f.setAttribute('y','0');f.setAttribute('width',W);f.setAttribute('height',H);f.setAttribute('color-interpolation-filters','sRGB');
-  f.innerHTML='<feImage href="'+refractMap(W,H,R,B)+'" x="0" y="0" width="'+W+'" height="'+H+'" preserveAspectRatio="none" result="m"/>'+
-    '<feDisplacementMap in="SourceGraphic" in2="m" scale="'+S+'" xChannelSelector="R" yChannelSelector="G" result="d"/>'+
-    '<feGaussianBlur in="d" stdDeviation="'+sd+'"/>';
-  const v='url(#'+id+') saturate(1.8) brightness(1.06)';d.style.setProperty('backdrop-filter',v);d.style.setProperty('-webkit-backdrop-filter',v)
+  for(const[n,v]of Object.entries({filterUnits:'userSpaceOnUse',primitiveUnits:'userSpaceOnUse',x:0,y:0,width:W,height:H,'color-interpolation-filters':'sRGB'}))f.setAttribute(n,v);
+  f.innerHTML='<feImage href="'+m.url+'" x="0" y="0" width="'+W+'" height="'+H+'" preserveAspectRatio="none" result="field"/>'+
+    '<feGaussianBlur in="SourceGraphic" stdDeviation="'+blur.toFixed(2)+'" result="wide"/>'+
+    '<feMerge result="base"><feMergeNode in="SourceGraphic"/><feMergeNode in="wide"/></feMerge>'+
+    '<feDisplacementMap in="base" in2="field" scale="'+m.scale.toFixed(1)+'" xChannelSelector="R" yChannelSelector="G" result="bent"/>'+
+    '<feGaussianBlur in="bent" stdDeviation=".4"/>';
+  const v='blur(0px) url(#'+id+') '+tone;d.style.setProperty('backdrop-filter',v);d.style.setProperty('-webkit-backdrop-filter',v)
 }
-function glassVars(a){return{gt:(14+a*26).toFixed(1)+'%',gh:(.1+.28*a).toFixed(2),gl:(.03+.1*a).toFixed(2),h1:(.35+.5*a).toFixed(2),h2:(.14+.3*a).toFixed(2),h3:(.06+.2*a).toFixed(2),gs:(.14+.2*a).toFixed(2),gb:(3+a*13).toFixed(1)+'px'}}
 
 function shade(h){const m=/^#?([0-9a-f]{6})$/i.exec(h);if(!m)return h;const n=parseInt(m[1],16);const f=c=>Math.round(c*.9).toString(16).padStart(2,'0');return '#'+f(n>>16)+f((n>>8)&255)+f(n&255)}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -404,10 +433,14 @@ function paint(){
       d.style.fontWeight=st.w;d.style.fontStyle=st.i?'italic':'normal';d.style.fontSize=st.s+'px';
       d.style.borderRadius=(s.radius[k]??10)+'px';
       d.style.setProperty('--base',base);d.classList.toggle('glass',!!g);
-      if(g){const a=Math.max(0,Math.min(1,(s.layout.glass??60)/100)),gv=glassVars(a);for(const n2 in gv)d.style.setProperty('--'+n2,gv[n2]);
-        d.dataset.sid=s.id;d.dataset.k=k;d.dataset.a=a;applyGlass(d);
+      if(g){d.dataset.a=Math.max(0,Math.min(1,(s.layout.glass??50)/100));d.dataset.tone=s.layout.glassTone==='dark'?'dark':'light';
+        d.dataset.sid=s.id;d.dataset.k=k;applyGlass(d);
         if(!d._ro&&window.ResizeObserver){d._ro=new ResizeObserver(()=>applyGlass(d));d._ro.observe(d)}}
-      else clearGlassFilter(d);
+      else clearGlass(d);
+      const sh=s.shadow&&s.shadow[k];
+      if(sh&&sh.on){const hx=/^#[0-9a-f]{6}$/i.test(sh.color)?sh.color:'#000000',c=[1,3,5].map(i=>parseInt(hx.slice(i,i+2),16));
+        d.style.textShadow=(+sh.x||0)+'px '+(+sh.y||0)+'px '+Math.max(0,+sh.blur||0)+'px rgba('+c+','+clampN((+sh.op||0)/100,0,1)+')'}
+      else d.style.textShadow='';
       d.style.background=g?'':(s.layout.gradient?'linear-gradient('+base+','+shade(base)+')':base);
     });
   });
@@ -430,6 +463,15 @@ if(!isOverlay){
       <button data-i="${k}" title="Italic"><i>I</i></button>
       <input type="number" min="8" max="300" data-p="style.${k}.s" title="Size (px)">
       <label class="gsw" title="Liquid Glass for ${k}">Glass <span class="sw"><input type="checkbox" data-p="glass.${k}"><span></span></span></label></div>`).join('');
+
+  document.getElementById('shadows').innerHTML='<div class="shrow cap"><span></span><span>On</span><span>Color</span><span>Blur</span><span>X</span><span>Y</span><span>Opacity %</span></div>'+KEYS.map(k=>
+    `<div class="shrow"><label>${k[0].toUpperCase()+k.slice(1)}</label>
+      <label class="gsw" title="Shadow for ${k}"><span class="sw"><input type="checkbox" data-p="shadow.${k}.on"><span></span></span></label>
+      <input type="color" data-p="shadow.${k}.color" title="Shadow color">
+      <input type="number" min="0" max="60" data-p="shadow.${k}.blur" title="Blur (px)">
+      <input type="number" min="-40" max="40" data-p="shadow.${k}.x" title="Horizontal offset (px)">
+      <input type="number" min="-40" max="40" data-p="shadow.${k}.y" title="Vertical offset (px)">
+      <input type="number" min="0" max="100" data-p="shadow.${k}.op" title="Opacity (%)"></div>`).join('');
 
   const fields=[...document.querySelectorAll('[data-p]')];
   function sync(except){

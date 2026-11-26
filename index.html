@@ -22,12 +22,16 @@
 
   /* ---------- editor ---------- */
   /* 3 vertical columns that fill the window: the page itself never scrolls */
-  #editor{display:grid;grid-template-columns:minmax(220px,21%) minmax(0,1fr) minmax(500px,41%);gap:12px;padding:12px;align-items:stretch;overflow:hidden;
-    height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
-    height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
-  .col{min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 2px 2px 0;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-  @media(max-width:1000px){#editor{display:block;height:auto;overflow:visible}.col{overflow:visible;margin-bottom:12px}}
-  #preview{position:relative;width:100%;max-width:max(180px,min(100%,calc((100vh - 340px)*.5625)));margin:0 auto;border:1px solid var(--line);border-radius:10px;overflow:hidden;
+  #editor{display:grid;grid-template-columns:minmax(240px,25%) minmax(0,1fr) minmax(500px,41%);gap:12px;padding:12px;align-items:stretch;align-content:start;overflow:hidden;
+    --eh:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));--eh:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+    max-height:var(--eh)}
+  .col{max-height:calc(var(--eh) - 24px);min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 2px 2px 0;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  @media(max-width:1000px){#editor{display:block;max-height:none;overflow:visible}.col{overflow:visible;max-height:none;margin-bottom:12px}}
+  #mid{display:flex;flex-direction:column}#mid>*{flex:0 0 auto}
+  #mid #reset{margin-top:auto;width:100%}
+  #right{display:flex;flex-direction:column}#right>*{flex:0 0 auto}
+  #right>.grow{flex:1 0 auto;display:flex;flex-direction:column}#right>.grow>.body{flex:1;align-content:space-evenly}
+  #preview{position:relative;width:100%;max-width:max(180px,min(100%,calc((100vh - 262px)*.5625)));margin:0 auto;border:1px solid var(--line);border-radius:10px;overflow:hidden;
     background:radial-gradient(circle at 18% 12%,#246b73 0,transparent 42%),radial-gradient(circle at 88% 82%,#243c66 0,transparent 46%),#101923}
   #preview.land{max-width:100%}
   #canvas{position:absolute;left:0;top:0;transform-origin:0 0}
@@ -56,11 +60,6 @@
   .srow select,.srow input[type=number]{padding:6px 6px}
   .srow button{padding:6px 0}
   .srow .gsw{white-space:nowrap;gap:5px}
-  .shrow{display:grid;grid-template-columns:62px 52px 40px repeat(4,minmax(0,1fr));gap:6px;align-items:center}
-  .shrow.cap{font-size:11px;color:var(--mut);margin-bottom:-2px}
-  .shrow input[type=number]{padding:6px 6px;width:100%}
-  .shrow .gsw{justify-content:flex-start}
-  @media(max-width:620px){.shrow{grid-template-columns:62px 52px 40px 1fr 1fr}}
   @media(max-width:620px){.srow{grid-template-columns:1fr 1fr}.srow>label:first-child{grid-column:1/-1}}
 
   /* confirm dialog */
@@ -100,7 +99,9 @@
   .sq{display:none;width:12px;height:12px;border-radius:2px;background:var(--acc)}
   .play.on .tri{display:none}.play.on .sq{display:block}
   .menu{display:none;position:absolute;right:8px;top:100%;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px;margin-top:4px;box-shadow:var(--shadow)}
-  .menu.open{display:block}
+  .menu.open{display:block;z-index:60}
+  /* each glass card is its own stacking layer, so the card that holds an open slot menu must sit above the cards below it */
+  .card.menu-open{position:relative;z-index:40}
   .menu button{display:block;width:100%;text-align:left;border:0;background:none}
   .menu button:hover{background:var(--hover)}
   #slots{display:grid;gap:8px}
@@ -305,16 +306,28 @@
   .cprev{width:30px;height:30px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.4)}
   .cpop .chex input{padding:6px 8px}
   .cpop .chex button{padding:6px 10px;font-size:12px}
+
+  /* ---- preview backgrounds (editor only — never sent to OBS) ---- */
+  :root{--pv1:radial-gradient(circle at 18% 12%,#246b73 0,transparent 42%),radial-gradient(circle at 88% 82%,#243c66 0,transparent 46%),#101923;
+    --pv2:radial-gradient(circle at 24% 18%,#ffd36e 0,transparent 34%),radial-gradient(circle at 82% 78%,#27d3ff 0,transparent 40%),linear-gradient(160deg,#ff7a59,#ff4d8d 45%,#7a3cff);
+    --pv3:radial-gradient(circle at 20% 15%,#ffb3c7 0,transparent 32%),radial-gradient(circle at 85% 80%,#9fd3ff 0,transparent 38%),repeating-linear-gradient(135deg,#ffffff 0 16px,#e3ebf4 16px 32px)}
+  #preview[data-bg="1"]{background:var(--pv1)}#preview[data-bg="2"]{background:var(--pv2)}#preview[data-bg="3"]{background:var(--pv3)}
+  .bgs{display:flex;align-items:center;gap:10px;margin-top:8px;padding:2px 5px 2px 0;font-size:11px;color:var(--mut)}
+  .bgs span{flex:1 1 auto;min-width:0}
+  :root .bgb,:root[data-theme] .bgb{flex:0 0 auto;width:38px;height:26px;padding:0;border-radius:10px;background:var(--pv1);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.45)}
+  .bgb[data-bg="2"]{background:var(--pv2)!important}.bgb[data-bg="3"]{background:var(--pv3)!important}
+  :root .bgb.sel,:root[data-theme] .bgb.sel{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--acc),inset 0 1px 0 rgba(255,255,255,.45)}
 </style>
 </head>
 <body>
 <div id="editor">
   <div id="left" class="col">
     <div id="preview"></div>
+    <div class="bgs" role="group" aria-label="Preview background"><span>Preview background</span>
+      <button type="button" class="bgb" data-bg="1" title="Night"></button><button type="button" class="bgb" data-bg="2" title="Sunset"></button><button type="button" class="bgb" data-bg="3" title="Light stripes"></button></div>
     <div class="panel-bar"><span id="live" style="color:var(--mut);font-size:12px">Preview</span><button type="button" id="retry" hidden title="Clear the saved wait and try syncing to OBS again now">Retry sync</button></div>
     <div class="panel-bar"><button class="primary" id="copyAll">Copy combined widget URL</button></div>
     <div class="panel-bar"><input type="text" id="url" readonly placeholder="Overlay URL appears here"></div>
-    <p class="note">Enable the slots you want to show together, then copy the combined URL to use them in one OBS Browser source. Set the source size to <b>1080 × 1920</b> for 9:16 (or <b>1920 × 1080</b> for 16:9). Updates sync live through ntfy.sh while this editor stays open. Keep the URL private, since it contains your secret room code. The background is transparent.</p>
   </div>
 
   <div id="mid" class="col">
@@ -331,15 +344,15 @@
     </div></div>
 
     <div class="card"><h3>Color Palette</h3><div class="body" id="colors"></div></div>
+    <button id="reset" type="button">Reset to defaults</button>
   </div>
 
   <div id="right" class="col">
     <div class="panel-bar" style="margin-top:0;margin-bottom:10px"><span>Page theme</span><button id="themeToggle" type="button">Switch to dark mode</button></div>
     <div class="card"><h3>Base Corner Radius</h3><div class="body" id="radii"></div></div>
     <div class="card"><h3>Style</h3><div class="body" id="styles"></div></div>
-    <div class="card"><h3>Text Shadow</h3><div class="body" id="shadows"></div></div>
 
-    <div class="card"><h3>Layout</h3><div class="body">
+    <div class="card grow"><h3>Layout</h3><div class="body">
       <div class="trow"><label>Preview</label>
         <select data-p="layout.aspect"><option value="9:16">9:16</option><option value="16:9">16:9</option></select></div>
       <div class="trow"><label>Position</label>
@@ -364,7 +377,6 @@
       <div class="trow"><label>Gradient</label><label class="sw"><input type="checkbox" data-p="layout.gradient"><span></span></label></div>
       <div class="trow"><label>Side bar</label><label class="sw" title="Show the vertical accent bar beside the widget"><input type="checkbox" data-p="layout.bar"><span></span></label></div>
     </div></div>
-    <button id="reset" style="width:100%">Reset to defaults</button>
   </div>
 </div>
 
@@ -381,7 +393,7 @@ const DEF={
   slots:[{id:'s1',name:'Slot 1',text:{header:'',title:'បងៗនៅខេត្ត សូមជួយវេរលុយមុន',subtitle:''},
     colors:{header:'#ffffff',headerBase:'#ff0000',title:'#0000ff',titleBase:'#ffffff',subtitle:'#111111',subtitleBase:'#ffffff'},
     style:{header:{f:'Hanuman',w:'400',i:false,s:34},title:{f:'Hanuman',w:'400',i:false,s:56},subtitle:{f:'Hanuman',w:'400',i:false,s:38}},
-    glass:{header:false,title:false,subtitle:false},shadow:{header:{on:false,color:'#000000',x:0,y:3,blur:8,op:60},title:{on:false,color:'#000000',x:0,y:3,blur:8,op:60},subtitle:{on:false,color:'#000000',x:0,y:3,blur:8,op:60}},radius:{header:10,title:10,subtitle:10},layout:{gradient:true,pos:'bottom-left',aspect:'9:16',x:0,y:0,anim:'slide',glass:50,glassTone:'light',bar:true},enabled:false}],
+    glass:{header:false,title:false,subtitle:false},radius:{header:10,title:10,subtitle:10},layout:{gradient:true,pos:'bottom-left',aspect:'9:16',x:0,y:0,anim:'slide',glass:50,glassTone:'light',bar:true},enabled:false}],
   sel:'s1',active:null
 };
 const SLOT_DEFAULT=DEF.slots[0];
@@ -457,7 +469,7 @@ async function flush(){
   else{setLive('● Live: synced');if(pending.size){clearTimeout(timer);timer=setTimeout(flush,0)}}
 }
 const cur=()=>cfg.slots.find(s=>s.id===cfg.sel);
-function ref(p){if(p.startsWith('slot.'))return[cur(),p.slice(5)];if(['colors.','style.','glass.','shadow.','radius.','layout.'].some(x=>p.startsWith(x)))return[cur(),p];return[cfg,p]}
+function ref(p){if(p.startsWith('slot.'))return[cur(),p.slice(5)];if(['colors.','style.','glass.','radius.','layout.'].some(x=>p.startsWith(x)))return[cur(),p];return[cfg,p]}
 function getP(p){const[r,q]=ref(p);return q.split('.').reduce((o,k)=>o[k],r)}
 function setP(p,v){const[r,q]=ref(p),k=q.split('.');let o=r;while(k.length>1)o=o[k.shift()];o[k[0]]=v}
 /* ---- Liquid Glass engine (ported from onlymoein/liquidglass, MIT) ---- */
@@ -560,10 +572,6 @@ function paint(){
         d.dataset.sid=s.id;d.dataset.k=k;applyGlass(d);
         if(!d._ro&&window.ResizeObserver){d._ro=new ResizeObserver(()=>applyGlass(d));d._ro.observe(d)}}
       else clearGlass(d);
-      const sh=s.shadow&&s.shadow[k];
-      if(sh&&sh.on){const hx=/^#[0-9a-f]{6}$/i.test(sh.color)?sh.color:'#000000',c=[1,3,5].map(i=>parseInt(hx.slice(i,i+2),16));
-        d.style.textShadow=(+sh.x||0)+'px '+(+sh.y||0)+'px '+Math.max(0,+sh.blur||0)+'px rgba('+c+','+clampN((+sh.op||0)/100,0,1)+')'}
-      else d.style.textShadow='';
       d.style.background=g?'':(s.layout.gradient?'linear-gradient('+base+','+shade(base)+')':base);
     });
   });
@@ -587,14 +595,6 @@ if(!isOverlay){
       <input type="number" min="8" max="300" data-p="style.${k}.s" title="Size (px)">
       <label class="gsw" title="Liquid Glass for ${k}">Glass <span class="sw"><input type="checkbox" data-p="glass.${k}"><span></span></span></label></div>`).join('');
 
-  document.getElementById('shadows').innerHTML='<div class="shrow cap"><span></span><span>On</span><span>Color</span><span>Blur</span><span>X</span><span>Y</span><span>Opacity %</span></div>'+KEYS.map(k=>
-    `<div class="shrow"><label>${k[0].toUpperCase()+k.slice(1)}</label>
-      <label class="gsw" title="Shadow for ${k}"><span class="sw"><input type="checkbox" data-p="shadow.${k}.on"><span></span></span></label>
-      <input type="color" data-p="shadow.${k}.color" title="Shadow color">
-      <input type="number" min="0" max="60" data-p="shadow.${k}.blur" title="Blur (px)">
-      <input type="number" min="-40" max="40" data-p="shadow.${k}.x" title="Horizontal offset (px)">
-      <input type="number" min="-40" max="40" data-p="shadow.${k}.y" title="Vertical offset (px)">
-      <input type="number" min="0" max="100" data-p="shadow.${k}.op" title="Opacity (%)"></div>`).join('');
 
   const fields=[...document.querySelectorAll('[data-p]')];
 
@@ -726,6 +726,8 @@ if(!isOverlay){
     const s=cfg.slots.find(x=>x.id===e.target.closest('.slot').dataset.id);s.name=e.target.value;
     if(s.id===cfg.sel)$('tn').textContent=s.name;save();
   });
+  new MutationObserver(()=>list.closest('.card').classList.toggle('menu-open',!!list.querySelector('.menu.open'))).observe(list,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  document.addEventListener('click',e=>{if(!list.contains(e.target))list.querySelectorAll('.menu.open').forEach(m=>m.classList.remove('open'))});
   $('add').addEventListener('click',()=>{
     const s={...clone(SLOT_DEFAULT),id:uid(),enabled:false,name:'Slot '+(cfg.slots.length+1),text:{header:'',title:'New title',subtitle:''}};
     cfg.slots.push(s);cfg.sel=s.id;renderSlots();sync();paint();persist();pushAll(true);$('ttitle').focus();$('ttitle').select();
@@ -736,6 +738,9 @@ if(!isOverlay){
   dlg.addEventListener('click',e=>{if(e.target===dlg)closeDlg()});
   addEventListener('keydown',e=>{if(e.key==='Escape'&&dlg.classList.contains('open'))closeDlg()});
   $('dlgYes').addEventListener('click',()=>{closeDlg();cfg=clone(DEF);renderSlots();sync();paint();persist();pushAll(true);});
+  const pvEl=document.getElementById('preview'),setBg=n=>{pvEl.dataset.bg=n;document.querySelectorAll('.bgb').forEach(b=>b.classList.toggle('sel',b.dataset.bg===n));try{localStorage.setItem('lt-preview-bg',n)}catch(e){}};
+  document.querySelectorAll('.bgb').forEach(b=>b.addEventListener('click',()=>setBg(b.dataset.bg)));
+  {let sv='1';try{sv=localStorage.getItem('lt-preview-bg')||'1'}catch(e){}setBg(['1','2','3'].includes(sv)?sv:'1')}
   $('retry').addEventListener('click',retrySync);
   $('copyAll').addEventListener('click',async()=>{
     const url=liveUrl(cur(),true);pushAll(true);$('url').value=url;

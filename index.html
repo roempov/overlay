@@ -317,6 +317,36 @@
   :root .bgb,:root[data-theme] .bgb{flex:0 0 auto;width:38px;height:26px;padding:0;border-radius:10px;background:var(--pv1);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.45)}
   .bgb[data-bg="2"]{background:var(--pv2)!important}.bgb[data-bg="3"]{background:var(--pv3)!important}
   :root .bgb.sel,:root[data-theme] .bgb.sel{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--acc),inset 0 1px 0 rgba(255,255,255,.45)}
+
+  /* ---- Prize Draw: wheel on the stage (the winner is announced by a normal glass slot) ---- */
+  .dw{position:absolute;left:50%;top:50%;width:var(--dw,760px);height:var(--dw,760px);margin:calc(var(--dw,760px)/-2) 0 0 calc(var(--dw,760px)/-2);
+    transform:translate(var(--dx,0px),var(--dy,0px)) scale(.6);opacity:0;pointer-events:none;
+    transition:transform .85s cubic-bezier(.3,1.4,.5,1),opacity .45s ease}
+  .dw.on{opacity:1;transform:translate(var(--dx,0px),var(--dy,0px)) scale(1)}
+  .dw>canvas{width:100%;height:100%;display:block;filter:drop-shadow(0 22px 44px rgba(0,0,0,.38))}
+  .dwptr{position:absolute;left:50%;top:calc(var(--dw,760px)*-.022);width:0;height:0;transform:translateX(-50%);z-index:2;
+    border-left:calc(var(--dw,760px)*.034) solid transparent;border-right:calc(var(--dw,760px)*.034) solid transparent;border-top:calc(var(--dw,760px)*.075) solid #fff;
+    filter:drop-shadow(0 5px 7px rgba(0,0,0,.45))}
+  .dwcd{position:absolute;inset:0;border-radius:50%;display:none;align-items:center;justify-content:center;z-index:3;background:rgba(10,14,22,.5);
+    -webkit-backdrop-filter:blur(10px) saturate(1.4);backdrop-filter:blur(10px) saturate(1.4)}
+  .dwcd.on{display:flex}
+  .dwcd b{font:800 calc(var(--dw,760px)*.34)/1 'Montserrat',system-ui,sans-serif;color:#fff;text-shadow:0 6px 30px rgba(0,0,0,.4);animation:dwpop 1s ease-out infinite}
+  @keyframes dwpop{0%{transform:scale(1.55);opacity:0}25%{opacity:1}100%{transform:scale(.9);opacity:.85}}
+  .dwfx{position:absolute;left:0;top:0;pointer-events:none;z-index:6}
+
+  /* ---- editor: tabs + prize draw panel ---- */
+  .tabs{display:flex;gap:4px;padding:4px;margin-bottom:10px;border-radius:15px;background:var(--gl-track);border:1px solid var(--gl-line);box-shadow:inset 0 2px 5px var(--gl-in),inset 0 -1px 0 var(--gl-hi)}
+  :root .tab,:root[data-theme] .tab{flex:1;padding:7px 10px;border:0;border-radius:11px;background:none;box-shadow:none;color:var(--mut);font-weight:600}
+  :root .tab.sel,:root[data-theme] .tab.sel{color:#14313a;background:linear-gradient(180deg,var(--gl-knob1),var(--gl-knob2));box-shadow:0 3px 9px rgba(10,30,40,.3),inset 0 1px 0 #fff,inset 0 -2px 4px rgba(0,70,90,.12)}
+  textarea{width:100%;min-height:150px;resize:vertical;padding:8px 10px;font:inherit;line-height:1.45;color:var(--txt);
+    background:linear-gradient(180deg,var(--gl-fill2),var(--gl-field));border:1px solid var(--gl-line);border-radius:11px;box-shadow:inset 0 2px 4px var(--gl-in),inset 0 -1px 0 var(--gl-hi)}
+  textarea:focus{outline:none;border-color:var(--gl-acc);box-shadow:inset 0 2px 4px var(--gl-in),0 0 0 3px color-mix(in srgb,var(--acc) 28%,transparent)}
+  .dtools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.dtools small{color:var(--mut);flex:1 1 150px;font-size:11px}
+  .dstat{text-align:center;font-size:12px;color:var(--mut);letter-spacing:.05em;min-height:1.5em}
+  :root .dbig,:root[data-theme] .dbig{width:100%;padding:12px 18px;font-size:15px;font-weight:700}
+  button:disabled{opacity:.5;cursor:not-allowed;filter:none}
+  .dhist{list-style:none;margin:0;padding:0;font-size:12px;color:var(--mut);max-height:110px;overflow:auto}
+  .dhist li{padding:3px 0;border-bottom:1px solid var(--gl-lo)}.dhist b{color:var(--txt)}
 </style>
 </head>
 <body>
@@ -331,6 +361,8 @@
   </div>
 
   <div id="mid" class="col">
+    <div class="tabs" role="tablist"><button type="button" class="tab sel" data-tab="slots" role="tab">Slots</button><button type="button" class="tab" data-tab="draw" role="tab">🎁 Prize Draw</button></div>
+    <div id="tab-slots" class="tabp">
     <div class="card"><h3>Slots</h3><div class="body">
       <small style="color:var(--mut)">Each slot has its own settings and overlay URL. Turn on multiple slots to run multiple widgets.</small>
       <div id="slots"></div>
@@ -344,6 +376,30 @@
     </div></div>
 
     <div class="card"><h3>Color Palette</h3><div class="body" id="colors"></div></div>
+    </div>
+
+    <div id="tab-draw" class="tabp" hidden>
+      <div class="card"><h3>Names <small id="dcount">0 names</small></h3><div class="body">
+        <textarea id="dnames" data-p="draw.names" spellcheck="false" placeholder="Sok Dara&#10;Chan Sophea&#10;Maly Vann x3&#10;…"></textarea>
+        <div class="dtools"><button type="button" id="dsample">Load sample</button><button type="button" id="dclear">Clear</button><small>One name per line. Add “x3” after a name to give it 3 tickets.</small></div>
+      </div></div>
+      <div class="card"><h3>Wheel &amp; winner</h3><div class="body">
+        <div class="trow"><label>Countdown</label><select data-p="draw.secs"><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="0">No countdown</option></select></div>
+        <div class="trow"><label>Winner box</label><select data-p="draw.slot" id="dslot"></select></div>
+        <div class="trow"><label>Header</label><input type="text" data-p="draw.header" placeholder="🎉 The winner is" title="Shown above the winner's name. {n} = draw number"></div>
+        <div class="offset-row"><label for="dw-size">Wheel size</label><input id="dw-size" type="range" min="300" max="1000" step="10" data-p="draw.size"><output data-value="draw.size">760 px</output></div>
+        <div class="offset-row"><label>Horizontal</label><input type="range" min="-900" max="900" step="5" title="Double-click to reset" data-p="draw.x"><output data-value="draw.x">0 px</output></div>
+        <div class="offset-row"><label>Vertical</label><input type="range" min="-900" max="900" step="5" title="Double-click to reset" data-p="draw.y"><output data-value="draw.y">0 px</output></div>
+        <div class="trow" style="grid-template-columns:1fr auto"><label>Remove winner from list after each draw</label><label class="sw"><input type="checkbox" data-p="draw.rm"><span></span></label></div>
+        <div class="trow" style="grid-template-columns:1fr auto"><label>Confetti</label><label class="sw"><input type="checkbox" data-p="draw.conf"><span></span></label></div>
+      </div></div>
+      <div class="card"><h3>Run</h3><div class="body">
+        <div id="dstat" class="dstat">Ready</div>
+        <button type="button" class="primary dbig" id="dstart">Start the draw</button>
+        <div class="dtools"><button type="button" id="dshow">Show wheel</button><button type="button" id="dhide">Hide</button><small>Ctrl+Enter starts the draw</small></div>
+        <ul id="dhist" class="dhist"></ul>
+      </div></div>
+    </div>
     <button id="reset" type="button">Reset to defaults</button>
   </div>
 
@@ -394,7 +450,8 @@ const DEF={
     colors:{header:'#ffffff',headerBase:'#ff0000',title:'#0000ff',titleBase:'#ffffff',subtitle:'#111111',subtitleBase:'#ffffff'},
     style:{header:{f:'Hanuman',w:'400',i:false,s:34},title:{f:'Hanuman',w:'400',i:false,s:56},subtitle:{f:'Hanuman',w:'400',i:false,s:38}},
     glass:{header:false,title:false,subtitle:false},radius:{header:10,title:10,subtitle:10},layout:{gradient:true,pos:'bottom-left',aspect:'9:16',x:0,y:0,anim:'slide',glass:50,glassTone:'light',bar:true},enabled:false}],
-  sel:'s1',active:null
+  sel:'s1',active:null,
+  draw:{names:'',secs:'3',slot:'',header:'🎉 The winner is',size:760,x:0,y:0,rm:false,conf:true,count:0,hist:[]}
 };
 const SLOT_DEFAULT=DEF.slots[0];
 const COLOR_LABELS=[['header','Header'],['headerBase','Header Base'],['title','Title'],['titleBase','Title Base'],['subtitle','Subtitle'],['subtitleBase','Subtitle Base']];
@@ -446,8 +503,8 @@ function sentLog(){try{const cut=Date.now()-864e5;return JSON.parse(localStorage
 function bump(){const a=sentLog();a.push(Date.now());try{localStorage.setItem(SENT_KEY,JSON.stringify(a))}catch(e){}}
 const sentNote=()=>{const n=sentLog().length;return n?' · '+n+'/250 messages used (last 24 h)':''};
 const setLive=t=>{const e=document.getElementById('live'),rb=document.getElementById('retry');if(rb)rb.hidden=!t.startsWith('○');if(e){e.textContent=t+sentNote();e.style.color=sentLog().length>=200?'#d64545':''}};
-function pack(s=cur()){return JSON.stringify(Object.assign({},cfg,{slots:[s],sel:s.id,active:s.enabled?s.id:null}))}
-function packAll(){return JSON.stringify(Object.assign({},cfg,{slots:cfg.slots,active:cur()?.enabled?cur().id:null,snapshotAll:true}))}
+function pack(s=cur()){return JSON.stringify(Object.assign({},cfg,{slots:[s],sel:s.id,active:s.enabled?s.id:null,draw:undefined}))}
+function packAll(){return JSON.stringify(Object.assign({},cfg,{slots:cfg.slots,active:cur()?.enabled?cur().id:null,snapshotAll:true,draw:undefined}))}
 function queueSlot(s){const room=roomFor(s),payload=pack(s);if(lastSent.get(s.id)===payload&&!pending.has(s.id))return;pending.set(s.id,{key:s.id,room,payload})}
 function scheduleQuotaRetry(){
   clearTimeout(timer);const wait=quotaBlockedUntil-Date.now();
@@ -550,18 +607,103 @@ function fit(){
   if(isOverlay){canvas.style.transform='scale('+Math.min(innerWidth/W,innerHeight/H)+')';return}
   const s=pv.clientWidth/W;canvas.style.transform='scale('+s+')';pv.style.height=(H*s)+'px';pv.classList.toggle('land',W>H);
 }
+
+/* ================= PRIZE DRAW =================
+   The editor picks the winner, then sends one small command to OBS over a second ntfy topic; editor preview and overlay
+   run the same animation. The winner is announced by an ordinary glass slot (text overridden while the draw is on screen). */
+const DCOLS=['#e8590c','#f59f00','#2f9e44','#1c7ed6','#d6336c','#7048e8','#0ca678','#e03131'];
+let dw=null,drawWin=null,drawOnFinish=null;
+function parseNames(text){
+  const seen=new Set(),names=[],w=[];
+  String(text||'').split(/\r?\n/).forEach(line=>{let t=line.trim();if(!t)return;let k=1;const m=/^(.*\S)\s+[x×]\s*(\d{1,3})$/i.exec(t);if(m){t=m[1].trim();k=Math.max(1,+m[2])}
+    const key=t.toLowerCase();if(seen.has(key))return;seen.add(key);names.push(t);w.push(k)});
+  return{names,w,total:w.reduce((a,b)=>a+b,0)}
+}
+const rndInt=n=>{const a=new Uint32Array(1),m=Math.floor(4294967296/n)*n;do{crypto.getRandomValues(a)}while(a[0]>=m);return a[0]%n};
+async function zipB64(str){try{const cs=new CompressionStream('deflate-raw'),wr=cs.writable.getWriter();wr.write(new TextEncoder().encode(str));wr.close();
+  const u=new Uint8Array(await new Response(cs.readable).arrayBuffer());let b='';u.forEach(x=>b+=String.fromCharCode(x));return btoa(b)}catch(e){return null}}
+async function unzipB64(b64){const u=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),ds=new DecompressionStream('deflate-raw'),wr=ds.writable.getWriter();wr.write(u);wr.close();return await new Response(ds.readable).text()}
+function dwEl(){
+  if(dw)return dw;
+  const el=document.createElement('div');el.className='dw';el.innerHTML='<div class="dwptr"></div><div class="dwcd"><b></b></div><canvas width="1000" height="1000"></canvas>';
+  canvas.insertBefore(el,canvas.firstChild); /* first child = painted below the glass slots */
+  const fx=document.createElement('canvas');fx.className='dwfx';canvas.appendChild(fx);
+  dw={el,cv:el.querySelector('canvas'),cd:el.querySelector('.dwcd'),cdn:el.querySelector('.dwcd b'),fx,rot:0,names:[],w:[],run:0,lastId:'',mode:'hidden',fin:0,parts:[],raf:0,cx:0,cy:0};
+  dw.g=dw.cv.getContext('2d');if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>dw&&dwDraw());return dw
+}
+function dwLayout(c){const d=dwEl();d.el.style.setProperty('--dw',(c.size||760)+'px');d.el.style.setProperty('--dx',(c.x||0)+'px');d.el.style.setProperty('--dy',(c.y||0)+'px');d.cx=c.x||0;d.cy=c.y||0}
+function dwDraw(){
+  const d=dw,g=d.g,W=d.cv.width,R=W/2-16,n=d.names.length;g.clearRect(0,0,W,W);g.save();g.translate(W/2,W/2);
+  if(n<2){g.fillStyle='rgba(150,150,160,.55)';g.beginPath();g.arc(0,0,R,0,7);g.fill();g.fillStyle='#fff';g.font='700 '+W*.05+'px system-ui,sans-serif';g.textAlign='center';g.fillText('Add at least 2 names',0,0);g.restore();return}
+  const tot=d.w.reduce((a,b)=>a+b,0);g.rotate(d.rot);let a0=0;
+  for(let i=0;i<n;i++){
+    const seg=2*Math.PI*d.w[i]/tot,a1=a0+seg;
+    g.beginPath();g.moveTo(0,0);g.arc(0,0,R,a0,a1);g.closePath();g.fillStyle=DCOLS[i%DCOLS.length];g.fill();g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=Math.max(2,W*.004);g.stroke();
+    const fs=Math.min(W*.046,R*.62*seg*.9);
+    if(fs>=16){g.save();g.rotate(a0+seg/2);g.fillStyle='#fff';g.textAlign='right';g.textBaseline='middle';g.font='700 '+fs+'px Hanuman,system-ui,sans-serif';
+      let t=d.names[i];const mx=R*.82-W*.08;while(g.measureText(t).width>mx&&t.length>2)t=t.slice(0,-1);if(t!==d.names[i])t+='…';
+      g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=6;g.fillText(t,R-W*.03,0);g.restore()}
+    a0=a1}
+  g.restore();g.save();g.translate(W/2,W/2);
+  const sh=g.createRadialGradient(-R*.35,-R*.5,R*.05,0,0,R);sh.addColorStop(0,'rgba(255,255,255,.3)');sh.addColorStop(.55,'rgba(255,255,255,.05)');sh.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=sh;g.beginPath();g.arc(0,0,R,0,7);g.fill();
+  g.strokeStyle='rgba(255,255,255,.92)';g.lineWidth=W*.016;g.beginPath();g.arc(0,0,R,0,7);g.stroke();
+  g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=W*.02;g.fillStyle='#fff';g.beginPath();g.arc(0,0,W*.055,0,7);g.fill();g.restore()
+}
+function dwFxStop(){const d=dw;if(!d)return;cancelAnimationFrame(d.raf);d.parts=[];const x=d.fx.getContext('2d');x.clearRect(0,0,d.fx.width,d.fx.height)}
+function dwConfetti(){
+  const d=dw,[W,H]=dims();d.fx.width=W;d.fx.height=H;const x=d.fx.getContext('2d');d.parts=[];
+  for(let k=0;k<220;k++)d.parts.push({x:W/2+d.cx,y:H/2+d.cy,vx:(Math.random()-.5)*26,vy:Math.random()*-22-4,s:8+Math.random()*10,r:Math.random()*6,vr:(Math.random()-.5)*.4,c:DCOLS[k%DCOLS.length],l:150+Math.random()*70});
+  cancelAnimationFrame(d.raf);
+  (function loop(){x.clearRect(0,0,W,H);d.parts=d.parts.filter(p=>p.l>0&&p.y<H+40);
+    for(const p of d.parts){p.vy+=.6;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;p.l--;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()}
+    if(d.parts.length)d.raf=requestAnimationFrame(loop)})()
+}
+function dwAnnounce(c,live){
+  drawWin={slot:c.slot,name:c.names[c.win],header:String(c.header||'').replace('{n}',c.n||''),on:true};paint();
+  if(live&&c.conf)dwConfetti();
+  if(drawOnFinish)drawOnFinish(c,c.names[c.win])
+}
+function hideDraw(){
+  const d=dwEl();d.run++;clearTimeout(d.fin);d.mode='hidden';d.cd.classList.remove('on');d.el.classList.remove('on');dwFxStop();
+  if(drawWin){drawWin.on=false;paint();setTimeout(()=>{if(drawWin&&!drawWin.on){drawWin=null;paint()}},1300)}
+}
+function runDraw(c,age=0){
+  const d=dwEl();
+  if(c.t==='hide'){if(c.id&&c.id===d.lastId)return;d.lastId=c.id||'';hideDraw();return}
+  if(c.id&&c.id===d.lastId)return;d.lastId=c.id||'';
+  d.run++;const my=d.run;clearTimeout(d.fin);dwFxStop();
+  if(drawWin){drawWin.on=false;paint();setTimeout(()=>{if(drawWin&&!drawWin.on){drawWin=null;paint()}},1300)}
+  dwLayout(c);d.names=c.names||[];d.w=c.w||d.names.map(()=>1);d.el.classList.add('on');
+  if(c.t==='show'){d.mode='show';d.cd.classList.remove('on');dwDraw();return}
+  d.mode='start';
+  const secs=Math.max(0,+c.secs||0)*1000,spin=c.spin||6500,total=secs+spin,tot=d.w.reduce((a,b)=>a+b,0);
+  let a0=0;for(let i=0;i<c.win;i++)a0+=2*Math.PI*d.w[i]/tot;const seg=2*Math.PI*d.w[c.win]/tot;
+  let target=-Math.PI/2-(a0+seg/2+(c.off||0)*seg);const base=((d.rot%(2*Math.PI))+2*Math.PI)%(2*Math.PI);while(target<base+10*Math.PI)target+=2*Math.PI;
+  const elapsed=age*1000;
+  if(elapsed>=total+500){d.rot=target;dwDraw();d.cd.classList.remove('on');dwAnnounce(c,false);return} /* joined late: show the finished result */
+  d.rot=base;dwDraw();const t0=performance.now()-elapsed;
+  (function frame(now){
+    if(d.run!==my)return;const t=now-t0;
+    if(t<secs){const k=Math.ceil((secs-t)/1000);if(d.cdn.textContent!=k){d.cdn.textContent=k;d.cdn.style.animation='none';void d.cdn.offsetWidth;d.cdn.style.animation=''}d.cd.classList.add('on')}
+    else{d.cd.classList.remove('on');const p=Math.min(1,(t-secs)/spin),e=1-Math.pow(1-p,4);d.rot=base+(target-base)*e;dwDraw()}
+    if(t<total)requestAnimationFrame(frame)
+  })(performance.now());
+  d.fin=setTimeout(()=>{if(d.run!==my)return;d.rot=target;dwDraw();d.cd.classList.remove('on');dwAnnounce(c,true)},Math.max(0,total-elapsed))
+}
 function paint(){
   const[W,H]=dims();canvas.style.width=W+'px';canvas.style.height=H+'px';
   [...canvas.querySelectorAll('.lt')].forEach(n=>{if(!cfg.slots.some(s=>s.id===n.dataset.id))n.remove()});
   cfg.slots.forEach(s=>{
     if(isOverlay&&targetSlot&&s.id!==targetSlot)return;
+    const ov=!!(drawWin&&drawWin.slot===s.id),txt=ov?Object.assign({},s.text,{title:drawWin.name},drawWin.header?{header:drawWin.header}:{}):s.text;
     let n=canvas.querySelector('.lt[data-id="'+s.id+'"]');const fresh=!n;
     if(!n){n=document.createElement('div');n.dataset.id=s.id;n.innerHTML='<i class="bar"></i><div class="header"><b></b></div><div class="title"><b></b></div><div class="subtitle"><b></b></div>';canvas.appendChild(n)}
-    const cls='lt p-'+s.layout.pos+' a-'+(['rise','wipe','pop','flip'].includes(s.layout.anim)?s.layout.anim:'slide')+(s.layout.bar===false?' nobar':'');if(fresh){n.className=cls;void n.offsetWidth}n.className=cls+((cfg.active===s.id||(!isOverlay&&s.enabled)||(isOverlay&&s.enabled&&(targetSlot||allSlots)))?' on':'');
+    const cls='lt p-'+s.layout.pos+' a-'+(['rise','wipe','pop','flip'].includes(s.layout.anim)?s.layout.anim:'slide')+(s.layout.bar===false?' nobar':'');if(fresh){n.className=cls;void n.offsetWidth}n.className=cls+((cfg.active===s.id||(!isOverlay&&s.enabled)||(isOverlay&&s.enabled&&(targetSlot||allSlots))||(ov&&drawWin.on))?' on':'');
     n.style.setProperty('--offset-x',(s.layout.x||0)+'px');n.style.setProperty('--offset-y',(s.layout.y||0)+'px');
     n.style.setProperty('--ac',s.colors.headerBase);
     KEYS.forEach(k=>{
-      const d=n.querySelector('.'+k),v=s.text[k]||'',st=s.style[k],base=s.colors[k+'Base'],g=s.glass[k];
+      const d=n.querySelector('.'+k),v=txt[k]||'',st=s.style[k],base=s.colors[k+'Base'],g=s.glass[k];
       d.firstChild.textContent=v;d.style.display=v.trim()?'':'none';
       d.style.color=s.colors[k];
       d.style.fontFamily="'"+st.f+"',sans-serif";
@@ -575,6 +717,7 @@ function paint(){
       d.style.background=g?'':(s.layout.gradient?'linear-gradient('+base+','+shade(base)+')':base);
     });
   });
+  if(!isOverlay&&dw)dwLayout(cfg.draw);
   fit();
 }
 
@@ -670,11 +813,11 @@ if(!isOverlay){
     $('tn').textContent=cur().name;
     $('url').value=liveUrl(cur(),true);
     document.querySelectorAll('input[type=range]').forEach(fillRange);
-    refreshControls();
+    refreshControls();dcount();renderHist();
   }
   fields.forEach(el=>el.addEventListener('input',()=>{
     let v=el.type==='checkbox'?el.checked:(el.type==='number'||el.type==='range')?(+el.value||0):el.value;
-    if(el.type==='range'&&(el.dataset.p==='layout.x'||el.dataset.p==='layout.y')&&Math.abs(v)<=10){v=0;el.value=0}
+    if(el.type==='range'&&/^(layout|draw)\.[xy]$/.test(el.dataset.p)&&Math.abs(v)<=10){v=0;el.value=0}
     setP(el.dataset.p,v);sync(el);paint();if(el.type==='range')persist();else save();
     if(el.dataset.p==='layout.anim'&&cur().enabled){ /* replay the new animation in the preview */
       const n=canvas.querySelector('.lt[data-id="'+cur().id+'"]');
@@ -682,7 +825,7 @@ if(!isOverlay){
     }
   }));
   fields.filter(el=>el.type==='range').forEach(el=>el.addEventListener('change',()=>push()));
-  fields.filter(el=>el.type==='range'&&(el.dataset.p==='layout.x'||el.dataset.p==='layout.y')).forEach(el=>el.addEventListener('dblclick',()=>{el.value=0;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}));
+  fields.filter(el=>el.type==='range'&&/^(layout|draw)\.[xy]$/.test(el.dataset.p)).forEach(el=>el.addEventListener('dblclick',()=>{el.value=0;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}));
   document.querySelectorAll('[data-i]').forEach(b=>b.addEventListener('click',()=>{
     const s=cur().style[b.dataset.i];s.i=!s.i;sync();paint();save();
   }));
@@ -696,6 +839,7 @@ if(!isOverlay){
       <button class="ic" data-a="e" title="Edit text" aria-label="Edit text">✎</button>
       <button class="ic" data-a="m" aria-label="More">⋮</button>
       <div class="menu"><button data-a="d">Duplicate</button><button data-a="u">Move up</button><button data-a="w">Move down</button><button data-a="x">Delete</button></div></div>`).join('');
+    fillWinnerSelect();
   }
   function select(id){
     if(cfg.sel===id)return;cfg.sel=id;
@@ -724,7 +868,7 @@ if(!isOverlay){
   list.addEventListener('input',e=>{
     if(!e.target.classList.contains('nm'))return;
     const s=cfg.slots.find(x=>x.id===e.target.closest('.slot').dataset.id);s.name=e.target.value;
-    if(s.id===cfg.sel)$('tn').textContent=s.name;save();
+    if(s.id===cfg.sel)$('tn').textContent=s.name;fillWinnerSelect();save();
   });
   new MutationObserver(()=>list.closest('.card').classList.toggle('menu-open',!!list.querySelector('.menu.open'))).observe(list,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
   document.addEventListener('click',e=>{if(!list.contains(e.target))list.querySelectorAll('.menu.open').forEach(m=>m.classList.remove('open'))});
@@ -741,6 +885,53 @@ if(!isOverlay){
   const pvEl=document.getElementById('preview'),setBg=n=>{pvEl.dataset.bg=n;document.querySelectorAll('.bgb').forEach(b=>b.classList.toggle('sel',b.dataset.bg===n));try{localStorage.setItem('lt-preview-bg',n)}catch(e){}};
   document.querySelectorAll('.bgb').forEach(b=>b.addEventListener('click',()=>setBg(b.dataset.bg)));
   {let sv='1';try{sv=localStorage.getItem('lt-preview-bg')||'1'}catch(e){}setBg(['1','2','3'].includes(sv)?sv:'1')}
+
+  /* ---------- Prize Draw controller (editor) ---------- */
+  document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('sel',x===b));
+    $('tab-slots').hidden=b.dataset.tab!=='slots';$('tab-draw').hidden=b.dataset.tab!=='draw'}));
+  let drawBusy=false;
+  function fillWinnerSelect(){const sel=$('dslot');if(!sel)return;
+    if(!cfg.slots.some(s=>s.id===cfg.draw.slot))cfg.draw.slot=cfg.slots[0].id;
+    sel.innerHTML=cfg.slots.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');sel.value=cfg.draw.slot;if(sel._glassLabel)sel._glassLabel()}
+  function dstat(t){$('dstat').textContent=t}
+  function dcount(){const p=parseNames(cfg.draw.names),n=p.names.length;
+    $('dcount').textContent=n+(n===1?' name':' names')+(p.total>n?' · '+p.total+' tickets':'');
+    $('dstart').disabled=drawBusy||n<2;$('dshow').disabled=drawBusy||n<2}
+  function renderHist(){$('dhist').innerHTML=(cfg.draw.hist||[]).map(h=>'<li>'+esc(h).replace(/^(Draw #\d+: )(.*)$/,'$1<b>$2</b>')+'</li>').join('')}
+  async function sendDraw(cmd){
+    let body=JSON.stringify(cmd);
+    if(body.length>3500){const z=await zipB64(body);if(z)body=JSON.stringify({z:1,d:z})}
+    if(body.length>4000){dstat('Too many names to send to OBS — shorten the list');return false}
+    try{const r=await fetch(NTFY(ROOM+'d'),{method:'POST',body});
+      if(r.ok){bump();setLive($('live').textContent.split(' · ')[0]||'● Live: synced');return true}
+      let d='';try{d=await r.text()}catch(e){}
+      dstat(r.status===429?'Daily message quota reached — OBS did not get this command':'OBS did not get this command (HTTP '+r.status+')')
+    }catch(e){dstat('Could not reach OBS (network error)')}
+    return false}
+  function drawBase(t){const dr=cfg.draw,p=parseNames(dr.names);
+    return{t,id:uid()+Date.now().toString(36),names:p.names,...(p.total>p.names.length?{w:p.w}:{}),size:dr.size,x:dr.x,y:dr.y}}
+  function startDraw(){
+    if(drawBusy)return;const dr=cfg.draw,p=parseNames(dr.names);if(p.names.length<2){dstat('Add at least 2 names');return}
+    let r=rndInt(p.total),i=0;while(r>=p.w[i]){r-=p.w[i];i++}
+    const slot=cfg.slots.some(s=>s.id===dr.slot)?dr.slot:cfg.slots[0].id,
+      c=Object.assign(drawBase('start'),{win:i,off:(Math.random()-.5)*.7,secs:+dr.secs||0,spin:6500,slot,header:dr.header,conf:dr.conf,n:(dr.count||0)+1});
+    drawBusy=true;dcount();dstat(c.secs?'Get ready…':'Drawing…');
+    if(c.secs)setTimeout(()=>{if(drawBusy)dstat('Drawing…')},c.secs*1000);
+    runDraw(c,0);sendDraw(c)}
+  drawOnFinish=(c,name)=>{
+    drawBusy=false;cfg.draw.count=c.n;cfg.draw.hist=['Draw #'+c.n+': '+name,...(cfg.draw.hist||[])].slice(0,30);
+    if(cfg.draw.rm){const key=name.toLowerCase();cfg.draw.names=cfg.draw.names.split(/\r?\n/).filter(l=>{const t=l.trim(),m=/^(.*\S)\s+[x×]\s*(\d{1,3})$/i.exec(t);return(m?m[1]:t).trim().toLowerCase()!==key}).join('\n')}
+    persist();sync();dstat('We have a winner: '+name)};
+  function showWheel(){const p=parseNames(cfg.draw.names);if(p.names.length<2){dstat('Add at least 2 names');return}
+    const c=drawBase('show');runDraw(c,0);sendDraw(c).then(ok=>{if(ok)dstat('Wheel is on screen')})}
+  function hideWheel(){const c={t:'hide',id:uid()+Date.now().toString(36)};runDraw(c,0);sendDraw(c);drawBusy=false;dcount();dstat('Hidden')}
+  $('dstart').addEventListener('click',startDraw);$('dshow').addEventListener('click',showWheel);$('dhide').addEventListener('click',hideWheel);
+  $('dsample').addEventListener('click',()=>{if(drawBusy)return;cfg.draw.names=['Sok Dara','Chan Sophea','Maly Vann','Rithy Kem','Srey Neang','Vuthy Lim','Bopha Chea','Sovann Heng','Kunthea Pich','Dara Mony','Sophy Chhun','Vanna Sen'].join('\n');persist();sync()});
+  $('dclear').addEventListener('click',()=>{if(drawBusy)return;cfg.draw.names='';persist();sync()});
+  $('dnames').addEventListener('input',dcount);
+  fields.filter(el=>/^draw\.(size|x|y)$/.test(el.dataset.p)).forEach(el=>el.addEventListener('change',()=>{if(dw&&dw.mode==='show'&&!drawBusy)showWheel()}));
+  addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!$('tab-draw').hidden){e.preventDefault();startDraw()}});
   $('retry').addEventListener('click',retrySync);
   $('copyAll').addEventListener('click',async()=>{
     const url=liveUrl(cur(),true);pushAll(true);$('url').value=url;
@@ -761,6 +952,15 @@ if(!isOverlay){
     n.slots.forEach(s=>map.set(s.id,s));
     const nc=merge(DEF,n);delete nc.snapshotAll;nc.slots=[...map.values()];if(targetSlot&&map.has(targetSlot))nc.sel=targetSlot;cfg=nc;paint();
   }catch(e){}};
+  if(allSlots){ /* Prize Draw commands travel on their own topic so they never overwrite the slot settings */
+    const ds=new EventSource(NTFY(ROOM+'d')+'/sse?since=latest');
+    ds.onmessage=async ev=>{try{
+      const m=JSON.parse(ev.data);if(m.event&&m.event!=='message')return;
+      let c=JSON.parse(m.message);if(c.z)c=JSON.parse(await unzipB64(c.d));
+      const age=Math.max(0,Date.now()/1000-(m.time||Date.now()/1000));
+      if(age>600&&c.t!=='hide')return; /* ignore stale draws left over from an earlier session */
+      runDraw(c,age)}catch(e){}};
+  }
   addEventListener('resize',fit);
 }else{
   /* overlay: start hidden, then animate the active slot in */

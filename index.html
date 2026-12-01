@@ -380,8 +380,8 @@
 
     <div id="tab-draw" class="tabp" hidden>
       <div class="card"><h3>Names <small id="dcount">0 names</small></h3><div class="body">
-        <textarea id="dnames" data-p="draw.names" spellcheck="false" placeholder="Sok Dara&#10;Chan Sophea&#10;Maly Vann x3&#10;…"></textarea>
-        <div class="dtools"><button type="button" id="dsample">Load sample</button><button type="button" id="dclear">Clear</button><small>One name per line. Add “x3” after a name to give it 3 tickets.</small></div>
+        <textarea id="dnames" data-p="draw.names" spellcheck="false" placeholder="Type or paste names here, one per line"></textarea>
+        <div class="dtools"><button type="button" id="dclear">Clear</button><small>One name per line. Add “x3” after a name to give it 3 tickets.</small></div>
       </div></div>
       <div class="card"><h3>Wheel &amp; winner</h3><div class="body">
         <div class="trow"><label>Countdown</label><select data-p="draw.secs"><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="0">No countdown</option></select></div>
@@ -397,6 +397,7 @@
         <div id="dstat" class="dstat">Ready</div>
         <button type="button" class="primary dbig" id="dstart">Start the draw</button>
         <div class="dtools"><button type="button" id="dshow">Show wheel</button><button type="button" id="dhide">Hide</button><small>Ctrl+Enter starts the draw</small></div>
+        <div class="dtools" style="justify-content:space-between"><small>Results</small><button type="button" id="dreset" title="Clear the results list and start numbering from Draw #1 again">Clear results</button></div>
         <ul id="dhist" class="dhist"></ul>
       </div></div>
     </div>
@@ -898,7 +899,7 @@ if(!isOverlay){
   function dcount(){const p=parseNames(cfg.draw.names),n=p.names.length;
     $('dcount').textContent=n+(n===1?' name':' names')+(p.total>n?' · '+p.total+' tickets':'');
     $('dstart').disabled=drawBusy||n<2;$('dshow').disabled=drawBusy||n<2}
-  function renderHist(){$('dhist').innerHTML=(cfg.draw.hist||[]).map(h=>'<li>'+esc(h).replace(/^(Draw #\d+: )(.*)$/,'$1<b>$2</b>')+'</li>').join('')}
+  function renderHist(){$('dreset').disabled=!(cfg.draw.hist&&cfg.draw.hist.length)||drawBusy;$('dhist').innerHTML=(cfg.draw.hist||[]).map(h=>'<li>'+esc(h).replace(/^(Draw #\d+: )(.*)$/,'$1<b>$2</b>')+'</li>').join('')}
   async function sendDraw(cmd){
     let body=JSON.stringify(cmd);
     if(body.length>3500){const z=await zipB64(body);if(z)body=JSON.stringify({z:1,d:z})}
@@ -916,7 +917,7 @@ if(!isOverlay){
     let r=rndInt(p.total),i=0;while(r>=p.w[i]){r-=p.w[i];i++}
     const slot=cfg.slots.some(s=>s.id===dr.slot)?dr.slot:cfg.slots[0].id,
       c=Object.assign(drawBase('start'),{win:i,off:(Math.random()-.5)*.7,secs:+dr.secs||0,spin:6500,slot,header:dr.header,conf:dr.conf,n:(dr.count||0)+1});
-    drawBusy=true;dcount();dstat(c.secs?'Get ready…':'Drawing…');
+    drawBusy=true;dcount();renderHist();dstat(c.secs?'Get ready…':'Drawing…');
     if(c.secs)setTimeout(()=>{if(drawBusy)dstat('Drawing…')},c.secs*1000);
     runDraw(c,0);sendDraw(c)}
   drawOnFinish=(c,name)=>{
@@ -925,9 +926,9 @@ if(!isOverlay){
     persist();sync();dstat('We have a winner: '+name)};
   function showWheel(){const p=parseNames(cfg.draw.names);if(p.names.length<2){dstat('Add at least 2 names');return}
     const c=drawBase('show');runDraw(c,0);sendDraw(c).then(ok=>{if(ok)dstat('Wheel is on screen')})}
-  function hideWheel(){const c={t:'hide',id:uid()+Date.now().toString(36)};runDraw(c,0);sendDraw(c);drawBusy=false;dcount();dstat('Hidden')}
+  function hideWheel(){const c={t:'hide',id:uid()+Date.now().toString(36)};runDraw(c,0);sendDraw(c);drawBusy=false;dcount();renderHist();dstat('Hidden')}
   $('dstart').addEventListener('click',startDraw);$('dshow').addEventListener('click',showWheel);$('dhide').addEventListener('click',hideWheel);
-  $('dsample').addEventListener('click',()=>{if(drawBusy)return;cfg.draw.names=['Sok Dara','Chan Sophea','Maly Vann','Rithy Kem','Srey Neang','Vuthy Lim','Bopha Chea','Sovann Heng','Kunthea Pich','Dara Mony','Sophy Chhun','Vanna Sen'].join('\n');persist();sync()});
+  $('dreset').addEventListener('click',()=>{if(drawBusy)return;cfg.draw.hist=[];cfg.draw.count=0;persist();renderHist();dstat('Results cleared — next draw is #1')});
   $('dclear').addEventListener('click',()=>{if(drawBusy)return;cfg.draw.names='';persist();sync()});
   $('dnames').addEventListener('input',dcount);
   fields.filter(el=>/^draw\.(size|x|y)$/.test(el.dataset.p)).forEach(el=>el.addEventListener('change',()=>{if(dw&&dw.mode==='show'&&!drawBusy)showWheel()}));

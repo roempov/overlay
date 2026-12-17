@@ -28,7 +28,10 @@
   .col{max-height:calc(var(--eh) - 24px);min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 2px 2px 0;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
   @media(max-width:1000px){#editor{display:block;max-height:none;overflow:visible}.col{overflow:visible;max-height:none;margin-bottom:12px}}
   #mid{display:flex;flex-direction:column}#mid>*{flex:0 0 auto}
-  #mid #reset{margin-top:auto;width:100%}
+  #mid .bottom{margin-top:auto;display:grid;gap:8px}
+  #mid #reset{width:100%}
+  .iorow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #iostat:empty{display:none}
   #right{display:flex;flex-direction:column}#right>*{flex:0 0 auto}
   #right>.grow{flex:1 0 auto;display:flex;flex-direction:column}#right>.grow>.body{flex:1;align-content:space-evenly}
   #preview{position:relative;width:100%;max-width:max(180px,min(100%,calc((100vh - 262px)*.5625)));margin:0 auto;border:1px solid var(--line);border-radius:10px;overflow:hidden;
@@ -356,7 +359,11 @@
         <ul id="dhist" class="dhist"></ul>
       </div></div>
     </div>
-    <button id="reset" type="button">Reset to defaults</button>
+    <div class="bottom">
+      <div class="iorow"><button type="button" id="exp" title="Save all slots and Prize Draw settings to a file">Export settings</button><button type="button" id="imp" title="Load settings from a file you exported before">Import settings</button><input type="file" id="impf" accept=".json,application/json" hidden></div>
+      <div id="iostat" class="dstat"></div>
+      <button id="reset" type="button">Reset to defaults</button>
+    </div>
   </div>
 
   <div id="right" class="col">
@@ -889,6 +896,27 @@ if(!isOverlay){
   $('dnames').addEventListener('input',dcount);
   fields.filter(el=>/^draw\.(size|x|y)$/.test(el.dataset.p)).forEach(el=>el.addEventListener('change',()=>{if(dw&&dw.mode==='show'&&!drawBusy)showWheel()}));
   addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!$('tab-draw').hidden){e.preventDefault();startDraw()}});
+
+  /* ---------- export / import settings ---------- */
+  function ioStat(t,bad){const e=$('iostat');e.textContent=t;e.style.color=bad?'#d92d20':''}
+  $('exp').addEventListener('click',()=>{
+    const out={app:'overlay-editor',version:1,exported:new Date().toISOString(),cfg:Object.assign({},cfg,{active:null})};
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{type:'application/json'}));
+    a.download='overlay-settings-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    ioStat('Exported '+cfg.slots.length+' slot'+(cfg.slots.length===1?'':'s')+' and the Prize Draw settings')});
+  $('imp').addEventListener('click',()=>{$('impf').value='';$('impf').click()});
+  $('impf').addEventListener('change',async()=>{
+    const f=$('impf').files[0];if(!f)return;
+    try{
+      const j=JSON.parse(await f.text()),raw=j&&j.cfg?j.cfg:j;
+      if(!raw||!Array.isArray(raw.slots)||!raw.slots.length)throw new Error('bad');
+      const next=merge(DEF,migrate(clone(raw)));
+      try{localStorage.setItem('lt-cfg-backup',JSON.stringify(cfg))}catch(e){} /* previous settings kept as a safety copy */
+      cfg=next;if(!cfg.slots.length)cfg.slots=clone(DEF.slots);
+      if(!cfg.slots.some(s=>s.id===cfg.sel))cfg.sel=cfg.slots[0].id;cfg.active=null;
+      renderSlots();sync();paint();persist();pushAll(true);
+      ioStat('Imported '+cfg.slots.length+' slot'+(cfg.slots.length===1?'':'s')+' from '+f.name)
+    }catch(e){ioStat("That file doesn't look like exported settings",true)}});
   $('retry').addEventListener('click',retrySync);
   $('copyAll').addEventListener('click',async()=>{
     const url=liveUrl(cur(),true);pushAll(true);$('url').value=url;
